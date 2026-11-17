@@ -16,7 +16,7 @@
     "file-server": "^2.2.1",
     "jszip": "^3.10.2",
     "lodash.debounce": "^4.0.8",
-    "lucide-react": "^1.72.0",
+    "lucide-react": "^1.73.0",
     "moment": "^2.31.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
