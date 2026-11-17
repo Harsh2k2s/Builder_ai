@@ -38,7 +38,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
     //now after this we have to add useEffect to execute this function (so just add useEffect)
     useEffect(()=>{//in this useEffect create the arrow function and provide the dependency arr
         checkSession()//after that we will add the checkSessioin function here(simply call this function)
-    },[checkSession])//in this dependency arr[] just add checkSession
+    },[])//in this dependency arr[] just add checkSession
     return(//after that here we will add the return statement [& in this return simply provide AppContext.Provider]
         <AppContext.Provider value={{//here we will provide the value,so in this value we can pass all the states and functions that will be used in entire application,so let's simply add value & in this one just add the empty object for now means: {}) 
             user,  //we have to pass our context here in the value object(so, in this value object just add user,loadingUser)
