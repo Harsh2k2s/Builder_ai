@@ -1,5 +1,5 @@
 import React from 'react' //add simply rafce to create the react component structure
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import  { AuthLayout, GuestLayout } from './pages/Layout'
 import AuthPage from './pages/AuthPage' //import the AuthPage component from pages
 import HomePage from './pages/HomePage'
@@ -24,6 +24,9 @@ const App = () => {
         <Route path="/builder/:id" element={<BuilderPage/>} /> {/*here we have the next route, we will add the path it will be '/builder/& provide the project id using (:id)' & here we will add the BuilderPage */}
         <Route path="/Preview/:id" element={<PreviewPage/>} /> {/*now in the next one we will add the previewPage() & here we will mount the reviewPage) */}
       </Route>  {/*in this protected routes we will use the AuthLayout */}
+
+      {/*catch all */}
+      <Route path="*" element={<Navigate to="/" replace/>} />  {/*when we will open any unregistered route it will open the HomePage("/") */}
     </Routes>
   )
 }

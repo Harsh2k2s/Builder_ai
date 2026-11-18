@@ -2,7 +2,7 @@ import {Loader2Icon} from 'lucide-react'
 
 const Loading = () => {
   return ( //so we will add the className property and provide the tailwind classes like height-screen & flex items-center
-    <div className='h-screen flex items-center justify-center bg-white' >
+    <div role="status" aria-label='Loading' className='h-screen flex items-center justify-center bg-white' >
       <Loader2Icon size={26} className='animate-spin text-zinc-950'/> {/*within this div we will add one icon(Loader icon, (imported) from lucide-react) */}
     </div>
   )
