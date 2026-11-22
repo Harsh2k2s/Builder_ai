@@ -1,7 +1,7 @@
 //context folder ke andar context.js file hai => context file is to store the global states and function that will be used in entire application
 
 //in this app context. let's create a new context using create context
-import {createContext, useContext,useEffect,useState} from "react"
+import {createContext, useCallback, useContext,useEffect,useState} from "react"
 import api from '../api/api'
 import toast from "react-hot-toast"
 import { useNavigate } from "react-router-dom"
@@ -24,6 +24,17 @@ export function AppContextProvider({children}){//& here we will get the paramete
     //or login page,If the user is null then we will display the authentication page (like login or signup/register page)
     //& if the user is availiable in this case we will open the Home page or builder page (& if the user is 
     //loading in this case we will display the loading animation for that we have to create one loading component also)
+
+    //States
+    const [projects,setProjects]=useState([]); //state name is projects then setter function setProjects equal to useState & initialise it using empty arr[]
+    const [loadingProjects,setLoadingProjects]=useState(true);//by default it will be true(this state loadingProjects)
+    const [activeProject,setActiveProject]=useState(null);//default value be null
+    const [loadingActiveroject,setLoadingActiveProject]=useState(true);
+    const [chatLoading,setChatLoading]=useState(false);
+    const [generatingProject,setGeneratingProject]=useState(false);
+    const [activeFile,setActiveFile]=useState("/App.js");//& provide "/App.js" [& by default the active file will be App.jsx]
+    const [showCode,setShowCode]=useState(false);//we will use it to display our code using sandbox
+
 
     //Auth Actions    [here we will make or create a function that will check the user state]
     const checkSession = async () => {
@@ -80,12 +91,169 @@ export function AppContextProvider({children}){//& here we will get the paramete
     }//so we have added the login & registration function.after that we have to add these functions ion the value so that we
     //can access it in any other file. so let's come here in this value & provide login & register
 
+    //now in this context,we have already created the login & registration function, after this registration function we will
+    //create the next function that will be for logout 
+    const logout=async()=>{//so let's add const logout equal to async arrow function ()=>{}
+        //now in this one we will try & catch statement
+        try{//& in the try block we will make the network request using await api.post() method [& here we will add the path, that will be "/api/auth/logout"]
+            await api.post("/api/auth/logout")
+            setUser(null)//after that we will add the setter function(setUser) & we will set the user null(through this setUser setter function)
+            setProjects([])//after that setProjects,& in this setProjects() provide the empty arr[] 
+            setActiveProject(null)//then we will add setActiveProject & in this activeProject we will add null
+            toast.success("Logged out successfully")//after that we will add toast notification,so we will add toast.success() & provide the message that is logged out successfully
+            //& after logout, we have to navigate the users on login page,(so for that here we have the navigate function,so let's use it here) after this notification simply add navigate & provide the path
+            navigate("/login")//after this notification simply add navigate & provide the path[for navigate the users on login page after logout], so it will open the login page after logout
+        }
+        catch(err){//now come to the catch block, here we will add error
+            console.error("Logout failed:", err);//then we will add console.error
+            // & then we will add the toast notification that is toast.error login failed 
+            toast.error("Logout failed");
+        }//to display the toast notification we have to open our App.jsx & in this one we have to add the toaster tag
+    }
+    //after that we will create the function to load the projects from API
+    const loadProjects=async()=>{//so just add the function that is const loadProjects & create a async arrow function ()=>{}
+        if(!user) return//so here we will add the if statement (if not of user means if user is not available in this case simply add return)
+        //& if the user user is available in this case we will continue it (so just add the try & catch blcok)
+        try{//in this try block we will add const data equal to await & provide the api.get() method & provide the endpoint that is "/api/projects"
+            const {data}=await api.get("/api/projects")//& provide the endpoint that is "/api/projects"
+            //now after that simply use the setProjects, in this setProjects provide the data
+            setProjects(data);
+        }
+        catch(err){//now come here in the catch block, we will add the error & provide console.error()
+            console.error("Failed to list projects:", err);//& then provide the toast.error() that is "Failed to load projects list"
+            toast.error("Failed to load projects list")
+        }//then we will add the finally block
+        finally{//in this finally block,we will provide the setLoadingPojects() & make it false
+            setLoadingProjects(false);
+            //(so by default setLoadinProjects will be true it means the loadingProjects will be true,& after that we will make it false)
+        }
+            
+    }
+    //and after that let's add another function to load the individual project
+    //so simply add const loadProject equal to async arrow function ()=>{}, 
+    const loadProject=async (id, silent=false)=>{//to load the individual project,we have to provide the project id. so just add the parameter here
+        //that will be id & we will add the next parameter that is silent equal to false(so default value is false)
+        if(!user) return//so here we will add the if statement (if not of user means if user is not available in this case simply add return)
+        //then we will add is not of silent, in this case just add the setLoadingActiveProject(),& make it true
+        if(!silent) setLoadingActiveProject(true)//after that provide try & catch block,so in this try block let's add this statement
+            try{//that is data equal to await api.get() & provide the endpoint(path)
+                const {data}=await api.get(`/api/projects/${id}`)//& provide the endpoint that is "/api/projects/${id}" so we will insert the id in the parameter
+                setActiveProject(data);//now after that just use the setActiveProject & provide tha data
+
+                //Default file selection:                      [then let's add the comment default file selection]
+                const files=Object.keys(data.files);//so here we will add const file equal to obj.keys(data.files)
+                if(files.length>0){//then we will add if statement (if files.length is greater than 0),
+                    //in this case we will add setActive file, & in this one insert one arrow function()=>{}
+                    setActiveFile((prev)=>{//here we will get the previous data & then we will add if statement
+                        if(files.includes(prev)) return prev;//if file.includes() & previous, if it is true then simply add return previous(prev)
+                        if(files.includes("/App.js")) return "/App.js" //then we will add another if statement,if files.includes() App.js then we will return App.js
+                        return files[0]//after that we will add the return,& provide the file using this files index 0
+                    })
+                }
+            }//then we will add the statement in the catch block
+            catch(err){//so just come here in the catch block,& we will add the error
+                console.error("Failed to load project:", err);//& then add console.error
+                if(!silent){//then we will add if statement(if not of silent, in this case just add the toast notifacation using toast.error)
+                    toast.error("Failed to load project details");
+                    navigate("/");//& then we will add the navigate,so we will navigate the users on HomePage("/")
+                }
+            }//then we have to add the finally block
+            finally{//& let's add if not of silent,then provide setLoadingActiveProject(),& make it false
+                if(!silent) setLoadingActiveProject(false);
+            }
+    }//after that we will automatically call the active project a status
+
+    //Automatically Poll active project status if generating or oending:                  
+    //[if the status is generating or pending it will automatically try to fetch the latest update,so here we will try to fetch the latest update]
+    //so here will add the useEffect(in this useEffect,we have added one arrow function,& then , dependency arr[],in this 
+    //dependency arr we will add the active project,if it is available then ._id then add comma activeProject.status & then
+    //comma provide the loadProject, then provide user => so if any of these data changes )
+    useEffect(()=>{
+        if(!activeProject?._id || !user) return;//now in this one just add if not this then simply return
+        const isOngoing=activeProject.status === "generating" || activeProject.status === "pending" || activeProject.status === "revising";
+        //next we will add const isOngoing equal to activeProject.status() is equal to generating,it means it is generating 
+        //the project,then we will add or(||) activeProject.status is pending(if the status is pending) or(||) activProject.status
+        //is equal to revising [so in these cases,this isOngoing will be true,& when isOngoing is true,just add the if statement]
+        if(isOngoing){//if this(isOngoing) is true, in this case we will use setChatLoading(),& make it true
+            setChatLoading(true);
+            const interval=setInterval(()=>{//then we will add const interval equal to setInterval(), & in this setInterval add the arrow function ()=>{}
+                loadProject(activeProject._id, true)//& in this arrow function,let's add loadProject() & in this loadProject provide the activeProject._id & commma true
+            },2000)//& provide the time 2000 millisec
+            //after this here we will add the return & provide the arrow function like this()=> & simply add clear interval in this
+            return ()=>clearInterval(interval)//in this clearInterval(), provide our interval 
+        }//now we will add the else statement also
+        else{//in this else statement,we will add setChatLoading & make it false
+            setChatLoading(false);
+        }
+    },[activeProject?._id], activeProject?.status, loadProject, user)//so if any of these data changes then it will execute 
+    //this arrow function
+
+    //next we have to add another function handleGenerate, using that generate the project 
+    const handleGenerate=useCallback(//so just add const handleGenerate equal to useCallback(),& in this useCallback let's add async arrow function()=>{}
+        async (prompt)=>{//now in this function we have to add the prompt as parameter,[bcoz using the prompt we have to generate the project]
+            if(!user) return; //so let's add if not of user,then simply add return 
+            setGeneratingProject(true);//then we will add setGeneratingProject(),& make it true
+            //then to generate the project we have to make the network request,(so we will make it inside the try block), so we have added try & catch block
+            try{//here we will add const data equal to await api.post(), & provide the endpoint(path => "/api/projects")
+                const {data}=await api.post('/api/projects', {prompt})//& provide our prompt,that will be used to generate the project
+                toast.success("AI Agent is planning structure...")//then we have to add the toast notifiaction,so just add toast.success(),& let's add the message
+                //then we have to add the navigate here[so just add the navigate("") & we have to navigate the users on builderPage]
+                navigate(`/builder/${data._id}`)//path of the builder page is(dynamic) => `/builder/${data._id}`  [data._id => means project id]
+            }//now let's come in this catch block
+            catch(err){//in this catch we will add the error, then add console.error()
+                console.error("Failed to generate project:", err)
+                //then we will add the toast notification, so just add toast.error()
+                toast.error(err?.response?.data?.error || "Failed to generate project")
+            }//& then we will add the finally block
+            finally{//in this finally block, we will add setGenerating()[provide setGeneratingProject(),& make it false]
+                setGeneratingProject(false);
+            }
+        },[navigate,user]//& after that we will add comma & dependency array[],in this dependency array it will be navigate & user
+    )
+
+    //after that we will add another function,that is handleDelete(),        [using that Delete the project]
+    const handleDelete=useCallback(//so just add const handleDelete equal to useCallback(),& in this useCallback let's add async arrow function()=>{}
+        async (id)=>{//now in this function we have to add the id as parameter,[bcoz using the id(of project) we have to delete the project]
+            if(!user) return; //so let's add if not of user,then simply add return 
+            //then to delete the project we have to make the network request,(so we will make it inside the try block), so we have added try & catch block
+            try{//here we will add await api.delete(), & provide the endpoint(path => "/api/projects") to delete the project (with this project-id)
+                await api.delete(`/api/projects/${id}`)//& provide the project-id{id},that will be used to generate the project
+                //then we will add the setter function,here we will add setProjects(),& provide the arrow function()=> with the prev data in the parameter
+                setProjects((prev)=>prev.filter((p)=>p._id !==id ))//& provide the prev.filter(),& here let's get the individual project(p) & provide p._id not equal to id
+                toast.success("Project deleted successfully")//then we will add toast notification means toast.success(), & provide the message
+            }//now let's come in this catch block
+            catch(err){//in this catch we will add the error, then add console.error()
+                console.error("Failed to delete project:", err)
+                //then we will add the toast notification, so just add toast.error()
+                toast.error("Failed to delete project");
+            }
+        },[user]//& after that we will add comma & dependency array[],in this dependency array it will be user
+    )//so we have created handleDelete function also
+
+    //Projects Actions
+
+    //after creating these states & function let me pass it through this value:
     return(//after that here we will add the return statement [& in this return simply provide AppContext.Provider]
         <AppContext.Provider value={{//here we will provide the value,so in this value we can pass all the states and functions that will be used in entire application,so let's simply add value & in this one just add the empty object for now means: {}) 
             user,  //we have to pass our context here in the value object(so, in this value object just add user,loadingUser)
             loadingUser,
             login,
-            register
+            register,
+            projects,//so in this value provide the projects & other states
+            loadingProjects,
+            activeProject,
+            loadingActiveroject,
+            chatLoading,
+            generatingProject,
+            activeFile,
+            showCode,
+            setActiveFile,
+            setShowCode,
+            loadProjects,//then we will add the loadProjects, this is the function,
+            loadProject,//after that loadProject function, that will load individual project 
+            handleGenerate,//then add handleGenerate function
+            handleDelete
+            //now we can access these states & function in any component [so open App.jsx, & here we will get the require data]
         }}> 
             {children}  {/*& within this we will simply provide children (& after that here we will provide the value,so in this value we can pass all the states and functions that will be used in entire application,so let's simply add value)*/}
         </AppContext.Provider>
