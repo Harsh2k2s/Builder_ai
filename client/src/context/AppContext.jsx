@@ -1,13 +1,14 @@
 //context folder ke andar context.js file hai => context file is to store the global states and function that will be used in entire application
 
 //in this app context. let's create a new context using create context
-import {createContext, useCallback, useContext,useEffect,useState} from "react"
+import React,{createContext, useCallback, useContext,useEffect,useState} from "react"
 import api from '../api/api'
 import toast from "react-hot-toast"
 import { useNavigate } from "react-router-dom"
+import debounce from "lodash.debounce"
 
 //so,just add AppContext
-const AppContext=createContext(undefined)  //createContext is used to create a new context. and we will provide the initial value of the context as undefined
+const AppContext=createContext(undefined)//createContext is used to create a new context. and we will provide the initial value of the context as undefined
 //& in this simply add undefined (because we will provide the value of the context in the provider component)
 
 //now after that we have to create the context provider function (so, just add export function AppContextProvider)
@@ -29,7 +30,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
     const [projects,setProjects]=useState([]); //state name is projects then setter function setProjects equal to useState & initialise it using empty arr[]
     const [loadingProjects,setLoadingProjects]=useState(true);//by default it will be true(this state loadingProjects)
     const [activeProject,setActiveProject]=useState(null);//default value be null
-    const [loadingActiveroject,setLoadingActiveProject]=useState(true);
+    const [loadingActiveProject,setLoadingActiveProject]=useState(true);
     const [chatLoading,setChatLoading]=useState(false);
     const [generatingProject,setGeneratingProject]=useState(false);
     const [activeFile,setActiveFile]=useState("/App.js");//& provide "/App.js" [& by default the active file will be App.jsx]
@@ -131,7 +132,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
     }
     //and after that let's add another function to load the individual project
     //so simply add const loadProject equal to async arrow function ()=>{}, 
-    const loadProject=async (id, silent=false)=>{//to load the individual project,we have to provide the project id. so just add the parameter here
+    const loadProject=useCallback(async (id, silent=false)=>{//to load the individual project,we have to provide the project id. so just add the parameter here
         //that will be id & we will add the next parameter that is silent equal to false(so default value is false)
         if(!user) return//so here we will add the if statement (if not of user means if user is not available in this case simply add return)
         //then we will add is not of silent, in this case just add the setLoadingActiveProject(),& make it true
@@ -161,7 +162,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
             finally{//& let's add if not of silent,then provide setLoadingActiveProject(),& make it false
                 if(!silent) setLoadingActiveProject(false);
             }
-    }//after that we will automatically call the active project a status
+    },[user,navigate])//after that we will automatically call the active project a status
 
     //Automatically Poll active project status if generating or oending:                  
     //[if the status is generating or pending it will automatically try to fetch the latest update,so here we will try to fetch the latest update]
@@ -185,7 +186,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
         else{//in this else statement,we will add setChatLoading & make it false
             setChatLoading(false);
         }
-    },[activeProject?._id], activeProject?.status, loadProject, user)//so if any of these data changes then it will execute 
+    },[activeProject?._id, activeProject?.status, loadProject, user])//so if any of these data changes then it will execute
     //this arrow function
 
     //next we have to add another function handleGenerate, using that generate the project 
@@ -230,7 +231,65 @@ export function AppContextProvider({children}){//& here we will get the paramete
         },[user]//& after that we will add comma & dependency array[],in this dependency array it will be user
     )//so we have created handleDelete function also
 
-    //Projects Actions
+    //in this AppContext we will create our function(handleChat) to load the chat (or to handle the chat)
+    const handleChat=useCallback(//let's add const handleChat equal to useCallback(),in this useCallback just add async arrow function, async()=>{}
+        async(prompt)=>{//now in this function just add the prompt as parameter,& then let's add if statement,if not of
+                {/*activeProject or(||) not of user then simply add return,then we will use the setter function setChatLoading(),& make it true*/}
+            if(!activeProject || !user) return;
+            setChatLoading(true);{/*add setChatLoading(),& make it true*/}
+            {/*after that we will add try-catch block*/}
+            try{//in this try block we will make the api call,so just add const data equal to await & use the api.post() 
+                const {data}=await api.post(`/api/projects/${activeProject._id}/chat`,{prompt});//& this one just add `` & provide the 
+                {/* /api/projects & provide the project id using this ${} activeProject._id & then add /chat ,so this is our 
+                endpoint(path), then provide our prompt so just add curly braces{} prompt*/}
+                setActiveProject(data)//now after that here we will add setActiveProject(),& in this provide this data (in this setter function)
+                if(data.errors && data.errors.length>0){//after that we will add if statement,if data.errors & data.errors.length>0
+                    toast.error(`${data.errors.length} revision patch(es) failed`);//in this case we will display toast notification, so just add toast.error(),& this error message
+                }else{//after that we will add the else statement also,in this else statement we will add toast.success() & 
+                    toast.success(`Updated to version ${data.version}`);//& add the message is updated to version
+                }
+            }
+            catch(err){//then here we will come in the catch block,we will get the error,then we will add console.error
+                console.error("Revision request failed:",err);
+                toast.error(err?.response?.data?.error || "Revision request failed");//then we will add toast.error() & this message
+            }//then we will add the finally block
+            finally{//& in this finally block,we will use setChatLoading(),& make it false
+                setChatLoading(false);
+            }
+        },[activeProject,user]
+    )
+    //& after this function,we will add comma & provide the dependency arr[],in this dependency arr we will add activeProject,,user
+
+    //so we have added handleChat() function
+
+    const debouncedSave=React.useMemo(
+        ()=>debounce(async (files,id)=>{
+            try{
+                await api.put(`/api/projects/${id}/files`, {files})
+            }
+            catch(err){
+                console.error("Failed to auto-save files:", err);
+                toast.error("Failed to save code modifications");
+            }
+        },1000),[],
+    )
+
+    useEffect(()=>{
+        return ()=>{
+            debouncedSave.cancel();
+        }
+    },[debouncedSave])
+
+    const updateProjectFiles=useCallback(
+        async (newFiles) => {
+            if (!activeProject?._id || !user) return;
+            setActiveProject((prev) => (prev ? { ...prev, files: newFiles } : prev));
+            debouncedSave(newFiles, activeProject._id);
+        },[activeProject,user,debouncedSave]
+    )
+
+
+    //Projects Actions:
 
     //after creating these states & function let me pass it through this value:
     return(//after that here we will add the return statement [& in this return simply provide AppContext.Provider]
@@ -242,8 +301,9 @@ export function AppContextProvider({children}){//& here we will get the paramete
             projects,//so in this value provide the projects & other states
             loadingProjects,
             activeProject,
-            loadingActiveroject,
+            loadingActiveProject,
             chatLoading,
+            handleChat,
             generatingProject,
             activeFile,
             showCode,
@@ -252,7 +312,9 @@ export function AppContextProvider({children}){//& here we will get the paramete
             loadProjects,//then we will add the loadProjects, this is the function,
             loadProject,//after that loadProject function, that will load individual project 
             handleGenerate,//then add handleGenerate function
-            handleDelete
+            handleDelete,
+            logout,
+            updateProjectFiles
             //now we can access these states & function in any component [so open App.jsx, & here we will get the require data]
         }}> 
             {children}  {/*& within this we will simply provide children (& after that here we will provide the value,so in this value we can pass all the states and functions that will be used in entire application,so let's simply add value)*/}

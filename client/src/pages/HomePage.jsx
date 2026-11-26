@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { useAppContext } from '../context/AppContext'
-import PromptInput from '../components/Promptinput';
+import PromptInput from '../components/PromptInput';
 import { homeTags } from '../assets/assets';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRightIcon, ClockIcon, TrashIcon } from 'lucide-react';
@@ -115,7 +115,7 @@ const HomePage = () => {
               {/*after that we have to display the list of projects,   (so after this div, here we will add a div) */}
               <div className='space-y-2 max-h-[80vh] overflow-y-auto pr-1'> {/*now use the curly braces{} & provide the projects*/}
                 {projects.map((p)=>(//& do projects.map(),& get the individual project(p) in this parameter of the arrow function ()=>{} & add the parenthesis(), so it will directly return this div
-                  <div className='bg-white/5 border border-white/10 rounded-lg px-4 py-3 flex items-center justify-between group hover:border-white/20 hover:bg-white/10 cursor-pointer backdrop-blur-md transition-all' //now for this div we have to add the key={} property,& in the key let's add p._id then we will add the classes
+                  <div  key={p._id} className='bg-white/5 border border-white/10 rounded-lg px-4 py-3 flex items-center justify-between group hover:border-white/20 hover:bg-white/10 cursor-pointer backdrop-blur-md transition-all' //now for this div we have to add the key={} property,& in the key let's add p._id then we will add the classes
                     onClick={()=>navigate(`/builder/${p._id}`)}>{/*& next we add onClick() property here,in 
                     this onClick we will add the arrow function()=> & provide the navigate() function,& in this
                     navigate function we can provide our path that will open the project page(so, just add
