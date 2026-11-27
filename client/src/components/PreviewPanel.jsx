@@ -4,6 +4,19 @@ import { detectDependencies } from '../utils/sandpackUtils';
 import SandpackErrorMonitor from './SandpackErrorMonitor';
 import { useAppContext } from '../context/AppContext';
 
+function SandpackActiveFileSync({ activeFile }) {
+  const { sandpack } = useSandpack();
+
+  useEffect(() => {
+    if (!activeFile) return;
+    if (sandpack.activeFile !== activeFile && sandpack.files[activeFile]) {
+      sandpack.setActiveFile(activeFile);
+    }
+  }, [activeFile, sandpack]);
+
+  return null;
+}
+
 //Watches for file edits inside Sandpack editor and saves changes to DB & live state
 function SandpackFileWatcher({onLiveFilesChange}){//so here we will add the function name SandpackFileWatcher,here we will get the parameter,so just add onLiveFilesChange
     const {sandpack}=useSandpack();//now in this one just add const sandpack equal to useSandpack() [& import it]
@@ -18,7 +31,7 @@ function SandpackFileWatcher({onLiveFilesChange}){//so here we will add the func
 
     useEffect(()=>{
       const project=activeProjectRef.current;
-      if(!project) return;
+      if(!project || !project.files) return;
       const updatedFiles={};
       let hasChanges=false;
 
@@ -35,7 +48,7 @@ function SandpackFileWatcher({onLiveFilesChange}){//so here we will add the func
       if(hasChanges){
         updateProjectFiles(updatedFiles)
       }
-    },[files])
+    },[files,onLiveFilesChange, updateProjectFiles])
     return null;
 }
 
@@ -44,7 +57,7 @@ const PreviewPanel = ({project,activeFile,showCode}) => {
   //after that before this return let's add const showErrorOverlay,setShowErrorOverlay equal to useState(),& let's initialise it using true
   const [showErrorOverlay,setShowErrorOverlay]=useState(true);//after that let me add some comment,so we have added the comment here
   //keep the local state of files that updates as user types:   [so when the user types,it updates the local state]
-  const [liveFiles,setLiveFiles]=useState(project.files);//so here we will add const liveFiles,setLiveFiles equal to useState & provide the project.files
+  const [liveFiles,setLiveFiles]=useState(project.files || {});//so here we will add const liveFiles,setLiveFiles equal to useState & provide the project.files
   //after that we will add another state,so just add const prevProjectKey & setter function name is setPrevProjectKey is equal
   //to useState(),& in this one just add the `` & provide ${} and insert the projet._id then dash(-) let's add ${} project.version
   const [prevProjectKey,setPrevProjectKey]=useState(`${project._id}-${project.version}`)
@@ -53,20 +66,21 @@ const PreviewPanel = ({project,activeFile,showCode}) => {
   const currentKey = `${project._id}-${project.version}`;
   if(prevProjectKey !== currentKey){//after that we will add if statement,if prevProjectKey not equal to currentKey
     setPrevProjectKey(currentKey);//in this case just use setPrevProjectKey(), & insert the currentKey
-    setLiveFiles(project.files);//then we will add setLiveFiles(), & provide the project.files
+    setLiveFiles(project.files || {});//then we will add setLiveFiles(), & provide the project.files
   }
   //after that let's come here in this return
 
   const handleLiveFileChange=(newFiles)=>{
     setLiveFiles((prev)=>{
-      let changed=false;
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(newFiles);
+      if (prevKeys.length !== nextKeys.length) return newFiles;
       for(const [p, code] of Object.entries(newFiles)){
         if(prev[p] !== code){
-          changed=true;
-          break;
+          return newFiles;
         }
       }
-      return changed ? newFiles : prev
+      return prev;
     })
   }
 
@@ -75,24 +89,24 @@ const PreviewPanel = ({project,activeFile,showCode}) => {
   const sandpackFiles=useMemo(()=>{//after that in this arrow function,just add const spFiles equal to {} blank arr
     const spFiles={};//then we will add for of (in this for of, we will add const then we will add the arr[] path & content,
     //of Object.entries(),then add liveFiles)
-    for(const [path,content] of Object.entries(liveFiles)){//after that just add const fileCode equal to typeof content equal to string
+    for(const [path,content] of Object.entries(liveFiles || {})){//after that just add const fileCode equal to typeof content equal to string
         const fileCode=typeof content === "string" ? content : content?.content || "";//so if it is equal to string,in this case we will add the content,else we will add content.content or(||) we will add empty string ""
         spFiles[path]={//after that we will add spFiles[],& add path equal to & provide the code: it will be fileCode,then add 
             code: fileCode,
-            active: path === activeFile,//then add the active, in this active provide the path,is equal to activeFile,(so it will be true or false)
         }
     }//after that here let's add return, in this return we will simply add the spFiles(sandpackFiles)
     return spFiles;
-  },[liveFiles,activeFile])//& then we will add the dependency arr[],in this arr add liveFiles,& activeFile(so we have liveFiles & activeFile)
+  },[liveFiles])//& then we will add the dependency arr[],in this arr add liveFiles,& activeFile(so we have liveFiles & activeFile)
 
 
   //(for this customSetup,we will add the dependencies)
   //Detect dependencies from import statements using liveFiles
   const dependencies=useMemo(()=>{//so here just add const dependencies equal to useMemo(),& in this useMemo let's add the arrow function()=>{}
-    return detectDependencies(liveFiles)//& in this function simply add the return,& provide a function that is detectDependencies()
+    return detectDependencies(liveFiles || {})//& in this function simply add the return,& provide a function that is detectDependencies()
     //& import it from sandpackUtils.js & now in this detectDependencies(),we will simply add the liveFiles
   },[liveFiles])//& then add dependency arr[],in this arr we will add the liveFiles
 
+  const customSetup = useMemo(() => ({ dependencies }), [dependencies]);
 
   return (//in this return we have a div,so in this div we will set the width & height
     <div className='h-full w-full'> {/*next we have to add the sandpack provider*/}
@@ -103,7 +117,7 @@ const PreviewPanel = ({project,activeFile,showCode}) => {
      {/*in this div let's add the SandpackProvider*/}
       <SandpackProvider key={project._id} template='react' 
       files={sandpackFiles}//for this files property let's create a variable that is sandpackFiles,& provide(add) the sandpackFiles here 
-      customSetup={{dependencies}} //after that we have to add the customSetup,(for this customSetup,we will add the dependencies)
+      customSetup={customSetup} //after that we have to add the customSetup,(for this customSetup,we will add the dependencies)
       options={{//after that here we have the options,so in this options, we will add the curly braces{},
         externalResources: [ //& add the first property,that is externalResources,so in this externalResources just add the arr[] & here we will add the first value that will be tailwind cdn,after that add comma & provide the cdn for font awesome
             "https://cdn.tailwindcss.com",
@@ -138,7 +152,7 @@ const PreviewPanel = ({project,activeFile,showCode}) => {
     >
       {/*now after adding it let's come here inside the SandpackProvider, so in this SandpackProvider we have to add the
       sandpackFile watcher,so we have to create that*/}
-
+      <SandpackActiveFileSync activeFile={activeFile}/>
       <SandpackFileWatcher onLiveFilesChange={handleLiveFileChange}/>
       <SandpackErrorMonitor onErrorChange={setShowErrorOverlay}/>
       <SandpackLayout
@@ -155,9 +169,10 @@ const PreviewPanel = ({project,activeFile,showCode}) => {
         <SandpackPreview showNavigator={false} showRefreshButton showOpenInCodeSandbox={false} showSandpackErrorOverlay={showErrorOverlay}
         style={{height: "100%", flex: showCode ? 1 : 2, minWidth: 0}}/>
       </SandpackLayout>
-      
 
-      </SandpackProvider>
+      
+  </SandpackProvider>
+      
     </div>
   )
 }

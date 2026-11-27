@@ -40,23 +40,9 @@ const BuilderPage = () => {
     //now within this function,first we will check the Id is available or not
     if(!id) return;//so if i add not of id,in this case simply add return & stop the execution of this function[id means project id]
     loadProject(id);//now suppose the id is available in this case we will use the loadProject(),& provide the parameter that is id
-  },[id , loadProject])//that here let's add the dependency[],(so in the dependency we will add the id & loadProject)
+  },[id, loadProject])//that here let's add the dependency[],(so in the dependency we will add the id & loadProject)
   //so if any of this changes,it will again reload the project data
 
-  //now after that we will add anothher useEffect
-  useEffect(()=>{//so here in this one,we will add if not of id or(||) not of activeProject in this case we will add the return
-    if(!id || !activeProject) return;//after that we will add next if statement, here we will add if & here we will use the activeProject.status =>so we will check the status of our active project
-    if(activeProject.status === "pending" || activeProject.status === "generating"){//so if the status of our activeProject
-      // is equal to pending or generating,so in this case we have to wait for few more seconds
-      const interval=setInterval(()=>{//so let's add const interval equal to setInterval(),in the setInterval create the arrow function()=>{} & provide the time 1500 milli-sec
-        loadProject(id,true)//& here let's add the loadProject(),& in the loadProject provide the id & comma true
-      },1500)
-      return ()=> clearInterval(interval);//now after that here we can add the return,& in the return simply add the arrow function
-      //()=> that will call our clearInterval(),& in the clearInterval provide the interval(that is available here)
-    }
-  },[id,loadProject,activeProject?.status])//now in the dependency arr[] we have added the id,then loadProject & then add activProject
-  //so it will fetch the individual project data(& we will get the project id from the useParams), after that we can display 
-  // these data on our webpage
 
   //let me create this function(handleOpenPreview) first
   const handleOpenPreview=()=>{//const handleOpenPreview,it will be one arrow function,in this handleOpenPreview let's add if statement
@@ -76,6 +62,7 @@ const BuilderPage = () => {
     }
     catch(err){
       console.error(err?.response?.data?.error || "Publish failed");
+      toast.error(err?.response?.data?.error || "Publish failed");
     }
     finally{
       setPublishing(false)
