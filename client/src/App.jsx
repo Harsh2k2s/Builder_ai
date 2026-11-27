@@ -6,6 +6,7 @@ import HomePage from './pages/HomePage'
 import BuilderPage from './pages/BuilderPage'
 import PreviewPage from './pages/PreviewPage.jsx';
 import { Toaster } from 'react-hot-toast'
+import PublishPage from './pages/PublishPage.jsx'
 
 const App = () => {
   return (//we will import this routes tags from react-router-dom [to create the routes for different pages]
@@ -28,6 +29,9 @@ const App = () => {
           <Route path="/builder/:id" element={<BuilderPage/>} /> {/*here we have the next route, we will add the path it will be '/builder/& provide the project id using (:id)' & here we will add the BuilderPage */}
           <Route path="/Preview/:id" element={<PreviewPage/>} /> {/*now in the next one we will add the previewPage() & here we will mount the reviewPage) */}
         </Route>  {/*in this protected routes we will use the AuthLayout */}
+
+        {/* public Routes */}
+        <Route path='/publish/:id' element={<PublishPage/>} />
 
         {/*catch all */}
         <Route path="*" element={<Navigate to="/" replace/>} />  {/*when we will open any unregistered route it will open the HomePage("/") */}
