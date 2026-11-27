@@ -1,7 +1,7 @@
 //context folder ke andar context.js file hai => context file is to store the global states and function that will be used in entire application
 
 //in this app context. let's create a new context using create context
-import React,{createContext, useCallback, useContext,useEffect,useState} from "react"
+import React,{createContext, useCallback, useContext,useEffect,useRef,useState} from "react"
 import api from '../api/api'
 import toast from "react-hot-toast"
 import { useNavigate } from "react-router-dom"
@@ -36,9 +36,12 @@ export function AppContextProvider({children}){//& here we will get the paramete
     const [activeFile,setActiveFile]=useState("/App.js");//& provide "/App.js" [& by default the active file will be App.jsx]
     const [showCode,setShowCode]=useState(false);//we will use it to display our code using sandbox
 
+    const activeProjectIdRef = useRef(null);
+    const savers = useRef(new Map());
+
 
     //Auth Actions    [here we will make or create a function that will check the user state]
-    const checkSession = async () => {
+    const checkSession = useCallback(async () => {
         try {
             const { data } = await api.get("/api/auth/me");
             setUser(data.user);//[so once the application gets loaded it will check the session & call the api & if the user data is availiable it will set the user so that instead of displaying login page it will directly open the HomePage]
@@ -47,15 +50,19 @@ export function AppContextProvider({children}){//& here we will get the paramete
         } finally {
             setLoadingUser(false);
         }
-    }
+    },[]);
 
     //now after this we have to add useEffect to execute this function (so just add useEffect)
     useEffect(() => {
         checkSession();
-    }, []);
+    }, [checkSession]);
+
+    useEffect(() => {
+        activeProjectIdRef.current = activeProject?._id ?? null;
+    }, [activeProject?._id]);
 
     //now we will add the functions also. using that we can submit this form(it will either call the sign in or sign up function)
-    const login=async(email,password)=>{ //let's create a function login [async arrow function, in this parameter we will get the email & password(bcoz for login we need the email & password)]
+    const login=useCallback(async(email,password)=>{ //let's create a function login [async arrow function, in this parameter we will get the email & password(bcoz for login we need the email & password)]
         try{//in this try block we will make the API call or network request
             const {data}=await api.post("/api/auth/login", {email, password});//in this provide the path   [so just add const {data} equal to]
             //& here we have to provide the data that will be email & password for login
@@ -71,8 +78,9 @@ export function AppContextProvider({children}){//& here we will get the paramete
             toast.error(errMsg);//then we have to add the toast notification (so just provide toast.error, it will be errMsg)
             throw new Error(errMsg);//then we have to add throw new error (& simply add the error object with error message)
         }
-    }//so we have created the login function (similarly we have to create the registration function)
-    const register=async(name,email,password)=>{ //let's create a function registration [async arrow function, in this we will get 3 parameter that will be name, email & password(bcoz for register we need the name, email & password)]
+    },[navigate]);//so we have created the login function (similarly we have to create the registration function)
+
+    const register=useCallback(async(name,email,password)=>{ //let's create a function registration [async arrow function, in this we will get 3 parameter that will be name, email & password(bcoz for register we need the name, email & password)]
         try{//in this try block we will make the API call or network request
             //in this try block we will make the API call using api.post() & provide the path
             const {data}=await api.post("/api/auth/register", {name, email, password});//in this provide the path   [so just add const {data} equal to]
@@ -89,12 +97,15 @@ export function AppContextProvider({children}){//& here we will get the paramete
             toast.error(errMsg);//then we have to add the toast notification (so just provide toast.error, it will be errMsg)
             throw new Error(errMsg);//then we have to add throw new error (& simply add the error object with error message)
         }
-    }//so we have added the login & registration function.after that we have to add these functions ion the value so that we
+    },[navigate]);//so we have added the login & registration function.after that we have to add these functions ion the value so that we
     //can access it in any other file. so let's come here in this value & provide login & register
 
     //now in this context,we have already created the login & registration function, after this registration function we will
     //create the next function that will be for logout 
-    const logout=async()=>{//so let's add const logout equal to async arrow function ()=>{}
+    const logout=useCallback(async()=>{//so let's add const logout equal to async arrow function ()=>{}
+        // Logout hone par pending debounced saves cancel kar do
+         savers.current.forEach((saver) => saver.cancel());
+         savers.current.clear();
         //now in this one we will try & catch statement
         try{//& in the try block we will make the network request using await api.post() method [& here we will add the path, that will be "/api/auth/logout"]
             await api.post("/api/auth/logout")
@@ -110,10 +121,13 @@ export function AppContextProvider({children}){//& here we will get the paramete
             // & then we will add the toast notification that is toast.error login failed 
             toast.error("Logout failed");
         }//to display the toast notification we have to open our App.jsx & in this one we have to add the toaster tag
-    }
+    },[navigate])
+
+    // Project Actions
+
     //after that we will create the function to load the projects from API
-    const loadProjects=async()=>{//so just add the function that is const loadProjects & create a async arrow function ()=>{}
-        if(!user) return//so here we will add the if statement (if not of user means if user is not available in this case simply add return)
+    const loadProjects=useCallback(async()=>{//so just add the function that is const loadProjects & create a async arrow function ()=>{}
+        if(!user) return;//so here we will add the if statement (if not of user means if user is not available in this case simply add return)
         //& if the user user is available in this case we will continue it (so just add the try & catch blcok)
         try{//in this try block we will add const data equal to await & provide the api.get() method & provide the endpoint that is "/api/projects"
             const {data}=await api.get("/api/projects")//& provide the endpoint that is "/api/projects"
@@ -127,9 +141,9 @@ export function AppContextProvider({children}){//& here we will get the paramete
         finally{//in this finally block,we will provide the setLoadingPojects() & make it false
             setLoadingProjects(false);
             //(so by default setLoadinProjects will be true it means the loadingProjects will be true,& after that we will make it false)
-        }
-            
-    }
+        }     
+    },[user]);
+
     //and after that let's add another function to load the individual project
     //so simply add const loadProject equal to async arrow function ()=>{}, 
     const loadProject=useCallback(async (id, silent=false)=>{//to load the individual project,we have to provide the project id. so just add the parameter here
@@ -142,13 +156,13 @@ export function AppContextProvider({children}){//& here we will get the paramete
                 setActiveProject(data);//now after that just use the setActiveProject & provide tha data
 
                 //Default file selection:                      [then let's add the comment default file selection]
-                const files=Object.keys(data.files);//so here we will add const file equal to obj.keys(data.files)
+                const files=Object.keys(data.files || {});//so here we will add const file equal to obj.keys(data.files)
                 if(files.length>0){//then we will add if statement (if files.length is greater than 0),
                     //in this case we will add setActive file, & in this one insert one arrow function()=>{}
                     setActiveFile((prev)=>{//here we will get the previous data & then we will add if statement
                         if(files.includes(prev)) return prev;//if file.includes() & previous, if it is true then simply add return previous(prev)
-                        if(files.includes("/App.js")) return "/App.js" //then we will add another if statement,if files.includes() App.js then we will return App.js
-                        return files[0]//after that we will add the return,& provide the file using this files index 0
+                        if(files.includes("/App.js")) return "/App.js"; //then we will add another if statement,if files.includes() App.js then we will return App.js
+                        return files[0];//after that we will add the return,& provide the file using this files index 0
                     })
                 }
             }//then we will add the statement in the catch block
@@ -162,7 +176,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
             finally{//& let's add if not of silent,then provide setLoadingActiveProject(),& make it false
                 if(!silent) setLoadingActiveProject(false);
             }
-    },[user,navigate])//after that we will automatically call the active project a status
+    },[user,navigate]);//after that we will automatically call the active project a status
 
     //Automatically Poll active project status if generating or oending:                  
     //[if the status is generating or pending it will automatically try to fetch the latest update,so here we will try to fetch the latest update]
@@ -181,7 +195,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
                 loadProject(activeProject._id, true)//& in this arrow function,let's add loadProject() & in this loadProject provide the activeProject._id & commma true
             },2000)//& provide the time 2000 millisec
             //after this here we will add the return & provide the arrow function like this()=> & simply add clear interval in this
-            return ()=>clearInterval(interval)//in this clearInterval(), provide our interval 
+            return ()=>clearInterval(interval);//in this clearInterval(), provide our interval 
         }//now we will add the else statement also
         else{//in this else statement,we will add setChatLoading & make it false
             setChatLoading(false);
@@ -192,7 +206,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
     //next we have to add another function handleGenerate, using that generate the project 
     const handleGenerate=useCallback(//so just add const handleGenerate equal to useCallback(),& in this useCallback let's add async arrow function()=>{}
         async (prompt)=>{//now in this function we have to add the prompt as parameter,[bcoz using the prompt we have to generate the project]
-            if(!user) return; //so let's add if not of user,then simply add return 
+            if(!user) return; //so let's add if not of user,then simply add return
             setGeneratingProject(true);//then we will add setGeneratingProject(),& make it true
             //then to generate the project we have to make the network request,(so we will make it inside the try block), so we have added try & catch block
             try{//here we will add const data equal to await api.post(), & provide the endpoint(path => "/api/projects")
@@ -220,7 +234,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
             try{//here we will add await api.delete(), & provide the endpoint(path => "/api/projects") to delete the project (with this project-id)
                 await api.delete(`/api/projects/${id}`)//& provide the project-id{id},that will be used to generate the project
                 //then we will add the setter function,here we will add setProjects(),& provide the arrow function()=> with the prev data in the parameter
-                setProjects((prev)=>prev.filter((p)=>p._id !==id ))//& provide the prev.filter(),& here let's get the individual project(p) & provide p._id not equal to id
+                setProjects((prev)=>prev.filter((p)=>p._id !==id ));//& provide the prev.filter(),& here let's get the individual project(p) & provide p._id not equal to id
                 toast.success("Project deleted successfully")//then we will add toast notification means toast.success(), & provide the message
             }//now let's come in this catch block
             catch(err){//in this catch we will add the error, then add console.error()
@@ -236,49 +250,78 @@ export function AppContextProvider({children}){//& here we will get the paramete
         async(prompt)=>{//now in this function just add the prompt as parameter,& then let's add if statement,if not of
                 {/*activeProject or(||) not of user then simply add return,then we will use the setter function setChatLoading(),& make it true*/}
             if(!activeProject || !user) return;
+            const projectId = activeProject._id;
             setChatLoading(true);{/*add setChatLoading(),& make it true*/}
             {/*after that we will add try-catch block*/}
             try{//in this try block we will make the api call,so just add const data equal to await & use the api.post() 
                 const {data}=await api.post(`/api/projects/${activeProject._id}/chat`,{prompt});//& this one just add `` & provide the 
                 {/* /api/projects & provide the project id using this ${} activeProject._id & then add /chat ,so this is our 
                 endpoint(path), then provide our prompt so just add curly braces{} prompt*/}
+                if (activeProjectIdRef.current !== projectId) return; // stale response
                 setActiveProject(data)//now after that here we will add setActiveProject(),& in this provide this data (in this setter function)
-                if(data.errors && data.errors.length>0){//after that we will add if statement,if data.errors & data.errors.length>0
+                if(data.errors?.length>0){//after that we will add if statement,if data.errors & data.errors.length>0
                     toast.error(`${data.errors.length} revision patch(es) failed`);//in this case we will display toast notification, so just add toast.error(),& this error message
                 }else{//after that we will add the else statement also,in this else statement we will add toast.success() & 
                     toast.success(`Updated to version ${data.version}`);//& add the message is updated to version
                 }
             }
             catch(err){//then here we will come in the catch block,we will get the error,then we will add console.error
+                if (activeProjectIdRef.current !== projectId) return;
                 console.error("Revision request failed:",err);
                 toast.error(err?.response?.data?.error || "Revision request failed");//then we will add toast.error() & this message
             }//then we will add the finally block
             finally{//& in this finally block,we will use setChatLoading(),& make it false
-                setChatLoading(false);
+                if (activeProjectIdRef.current === projectId) setChatLoading(false);
             }
         },[activeProject,user]
     )
     //& after this function,we will add comma & provide the dependency arr[],in this dependency arr we will add activeProject,,user
 
     //so we have added handleChat() function
-
-    const debouncedSave=React.useMemo(
-        ()=>debounce(async (files,id)=>{
-            try{
-                await api.put(`/api/projects/${id}/files`, {files})
-            }
-            catch(err){
-                console.error("Failed to auto-save files:", err);
-                toast.error("Failed to save code modifications");
-            }
-        },1000),[],
-    )
-
-    useEffect(()=>{
-        return ()=>{
-            debouncedSave.cancel();
+    
+    const debouncedSave=useCallback((files,id)=>{
+        if (!id) return;
+        let saver = savers.current.get(id);
+        if (!saver) {
+            saver = debounce(async (f) => {
+                try{
+                    await api.put(`/api/projects/${id}/files`, {files: f});
+                }
+                catch(err){
+                    console.error("Failed to auto-save files:", err);
+                    toast.error("Failed to save code modifications");
+                }
+            },1000);
+            savers.current.set(id, saver);
         }
-    },[debouncedSave])
+        saver(files);
+    },[]);
+
+    // Jab activeProject._id badle, toh pichhle project ke pending save ko flush karo (agar user logged in hai)
+    useEffect(() => {
+        const prevId = activeProject?._id;
+        return () => {
+            if (!prevId) return;
+            const saver = savers.current.get(prevId);
+            if (saver) {
+                if (user) {
+                    saver.flush();
+                } else {
+                    saver.cancel();
+                }
+            }
+        };
+    }, [activeProject?._id, user]);
+
+    useEffect(() => {
+        const map = savers.current;
+        return () => {
+            map.forEach((saver) => saver.cancel()); // cancel pending debounced timers on unmount
+            map.clear();
+        };
+    }, []);
+
+    
 
     const updateProjectFiles=useCallback(
         async (newFiles) => {

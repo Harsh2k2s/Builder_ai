@@ -3,11 +3,16 @@ import React from 'react'
 import toast from 'react-hot-toast';
 
 const PublishModal = ({publishUrl,onClose}) => {
-    const handleCopyLink=()=>{
+    const handleCopyLink=async()=>{
         if(!publishUrl) return;
-        navigator.clipboard.writeText(publishUrl);
-        toast.success("Public link copied to clipboard!")
-    }
+        try {
+            await navigator.clipboard.writeText(publishUrl);
+            toast.success("Public link copied to clipboard!");
+        } catch (err) {
+            console.error("Failed to copy link:", err);
+            toast.error("Couldn't copy automatically. Please copy the link manually.");
+        }
+    };
   return (
     <div className='absolute inset-0 bg-zinc-950/40 backdrop-blur-xs flex items-center justify-center z-50'>
       <div className='bg-white border border-zinc-200 shadow-lg rounded-xl max-w-md w-full p-6 mx-4 relative'>
@@ -25,7 +30,7 @@ const PublishModal = ({publishUrl,onClose}) => {
                 <label className='block text-[10px] font-semibold text-zinc-400 uppercase tracking-widest mb-1.5'>
                     Published Link
                 </label>
-                <input type='text' readOnly value={publishUrl} className='flex-1 px-0 py-2 border-b border-zinc-200 text-sm text-zinc-900 bg-transparent outline-none'/>
+                <input type='text' readOnly value={publishUrl} className='w-full px-0 py-2 border-b border-zinc-200 text-sm text-zinc-900 bg-transparent outline-none'/>
             </div>
 
             <div className='flex gap-2 pt-2'>{/*& the 2nd div will contain,the buttons*/}
