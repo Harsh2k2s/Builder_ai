@@ -38,6 +38,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
 
     const activeProjectIdRef = useRef(null);
     const savers = useRef(new Map());
+    const pendingFiles = useRef(new Map());
 
 
     //Auth Actions    [here we will make or create a function that will check the user state]
@@ -100,15 +101,45 @@ export function AppContextProvider({children}){//& here we will get the paramete
     },[navigate]);//so we have added the login & registration function.after that we have to add these functions ion the value so that we
     //can access it in any other file. so let's come here in this value & provide login & register
 
+    const flushAllSaves = useCallback(async () => {
+        const flushPromises = [];
+        for (const saver of savers.current.values()) {
+            if (typeof saver.flush === "function") {
+                flushPromises.push(Promise.resolve().then(() => saver.flush()));
+            }
+        }
+        if (flushPromises.length > 0) {
+            await Promise.allSettled(flushPromises);
+        }
+
+        const retryEntries = Array.from(pendingFiles.current.entries());
+        if (retryEntries.length > 0) {
+            const results = await Promise.allSettled(
+                retryEntries.map(async ([projectId, files]) => {
+                    await api.put(`/api/projects/${projectId}/files`, { files });
+                    if (pendingFiles.current.get(projectId) === files) {
+                        pendingFiles.current.delete(projectId);
+                    }
+                })
+            );
+            const rejected = results.find((r) => r.status === "rejected");
+            if (rejected) {
+                throw rejected.reason;
+            }
+        }
+    }, []);
+
     //now in this context,we have already created the login & registration function, after this registration function we will
     //create the next function that will be for logout 
     const logout=useCallback(async()=>{//so let's add const logout equal to async arrow function ()=>{}
-        // Logout hone par pending debounced saves cancel kar do
-         savers.current.forEach((saver) => saver.cancel());
-         savers.current.clear();
         //now in this one we will try & catch statement
         try{//& in the try block we will make the network request using await api.post() method [& here we will add the path, that will be "/api/auth/logout"]
+            await flushAllSaves();
             await api.post("/api/auth/logout")
+            // Logout hone par pending debounced saves cancel kar do
+            savers.current.forEach((saver) => saver.cancel());
+            savers.current.clear();
+            pendingFiles.current.clear();
             setUser(null)//after that we will add the setter function(setUser) & we will set the user null(through this setUser setter function)
             setProjects([])//after that setProjects,& in this setProjects() provide the empty arr[] 
             setActiveProject(null)//then we will add setActiveProject & in this activeProject we will add null
@@ -119,9 +150,11 @@ export function AppContextProvider({children}){//& here we will get the paramete
         catch(err){//now come to the catch block, here we will add error
             console.error("Logout failed:", err);//then we will add console.error
             // & then we will add the toast notification that is toast.error login failed 
-            toast.error("Logout failed");
+            if (!err?.saveToastShown) {
+                toast.error(err?.response?.data?.error || "Logout failed");
+            }
         }//to display the toast notification we have to open our App.jsx & in this one we have to add the toaster tag
-    },[navigate])
+    },[flushAllSaves,navigate])
 
     // Project Actions
 
@@ -281,15 +314,21 @@ export function AppContextProvider({children}){//& here we will get the paramete
     
     const debouncedSave=useCallback((files,id)=>{
         if (!id) return;
+        pendingFiles.current.set(id, files);
         let saver = savers.current.get(id);
         if (!saver) {
             saver = debounce(async (f) => {
                 try{
                     await api.put(`/api/projects/${id}/files`, {files: f});
+                    if (pendingFiles.current.get(id) === f) {
+                        pendingFiles.current.delete(id);
+                    }
                 }
                 catch(err){
                     console.error("Failed to auto-save files:", err);
-                    toast.error("Failed to save code modifications");
+                    toast.error(err?.response?.data?.error || "Failed to save code modifications");
+                    err.saveToastShown = true;
+                    throw err;
                 }
             },1000);
             savers.current.set(id, saver);
