@@ -6,13 +6,20 @@ import { useAppContext } from '../context/AppContext';
 
 function SandpackActiveFileSync({ activeFile }) {
   const { sandpack } = useSandpack();
+  const appliedFileRef = useRef(null);
+  const hasFile = Boolean(activeFile && sandpack.files[activeFile]);
 
   useEffect(() => {
-    if (!activeFile) return;
-    if (sandpack.activeFile !== activeFile && sandpack.files[activeFile]) {
+    if (!activeFile || !hasFile){
+      appliedFileRef.current = null;
+      return;
+    }
+    if (appliedFileRef.current === activeFile) return;
+    appliedFileRef.current = activeFile;
+    if (sandpack.activeFile !== activeFile) {
       sandpack.setActiveFile(activeFile);
     }
-  }, [activeFile, sandpack]);
+  }, [activeFile, hasFile, sandpack]);
 
   return null;
 }
@@ -23,13 +30,20 @@ function SandpackFileWatcher({onLiveFilesChange}){//so here we will add the func
     const {files}=sandpack; //& after that let's add const files,it will be sandpack
     const {activeProject,updateProjectFiles}=useAppContext(); //now we will add const activeProject & updatedProjectFiles,& let's get it from the useAppContext
 
-    const activeProjectRef=useRef(activeProject)
+    const activeProjectRef=useRef(activeProject);
+    const onLiveFilesChangeRef = useRef(onLiveFilesChange);
+    const updateProjectFilesRef = useRef(updateProjectFiles);
+    const lastProcessedFilesRef = useRef(null);
 
     useEffect(()=>{
       activeProjectRef.current=activeProject;
-    },[activeProject])
+      onLiveFilesChangeRef.current = onLiveFilesChange;
+      updateProjectFilesRef.current = updateProjectFiles;
+    })
 
     useEffect(()=>{
+      if (lastProcessedFilesRef.current === files) return;
+      lastProcessedFilesRef.current = files;
       const project=activeProjectRef.current;
       if(!project || !project.files) return;
       const updatedFiles={};
@@ -44,11 +58,11 @@ function SandpackFileWatcher({onLiveFilesChange}){//so here we will add the func
         }
       }
       //Sync live files to parent
-      onLiveFilesChange(updatedFiles)
+      onLiveFilesChangeRef.current(updatedFiles)
       if(hasChanges){
-        updateProjectFiles(updatedFiles)
+        updateProjectFilesRef.current(updatedFiles)
       }
-    },[files,onLiveFilesChange, updateProjectFiles])
+    },[files])
     return null;
 }
 

@@ -15,23 +15,32 @@ const PublishPage = () => {
   //now after that here we will create the useEffect,where we will fresh the public project
   useEffect(()=>{ //so just add useEffect(),& add arrow function()=>{}
     if(!id) return;//now let's add if not of id,then we will add the return
+    let isCurrent = true;
+    setLoading(true);
+    setError("");
+    setProject(null);
 
     //here we will create the async arrow function async()=>{}
     const fetchPublicProject=async()=>{//next we will add const fetchPublicProject equal to await api.get(),& provide the endpoint(path)
       try{//& here we will get the data as response,[so just add const data equal to await api.get()]
         const {data}=await api.get(`/api/projects/public/${id}`) //& in this endpoint provide our project_id
+        if (!isCurrent) return;
         //& we will set the data using the setter function setProject()
         setProject(data)//now after that we will get the data,so just use setProject(),in this setProject just provide the data that we are getting from the network request
       }
       catch(err){
+        if (!isCurrent) return;
         console.error("Failed to load public project:",err);//then we will add the console.error
         setError(err?.response?.data?.error || "This website is not available or not published yet.");//after that we will add the setError(),so in this setError we have added this response or(||) this message
       }//& then we will add the finally block
       finally{//& in the finally block,we will use setLoading(),& we will make it false
-        setLoading(false);//loading(state) is true by default,so we will make it(loading) false
+        if(isCurrent) setLoading(false);//loading(state) is true by default,so we will make it(loading) false
       }
     }//after that we have to call this fetchPublicProject()
     fetchPublicProject();
+    return () => {
+      isCurrent = false;
+    };
   },[id]) //& provide the dependency arr[],in this dependency add id(so it will be our id, i.e. project_id)
 
  //after that let's add if statement,if loading is true,then in this case simply mount the Loading component
