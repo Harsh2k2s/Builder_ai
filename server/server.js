@@ -4,10 +4,11 @@ import cors from "cors";
 import cookieParser from "cookie-parser"; //so first we have to import the cookieParser(from cookie-parser package)
 import { connectToDatabase } from "./config/db.js";
 import authRouter from "./routes/authRoutes.js";
+import projectRouter from "./routes/projectRoutes.js";
 
 const app=express();//after that let's create one app using express(server)
 
-connectToDatabase();//call this function(now it will connect our project with Database)
+await connectToDatabase();//call this function(now it will connect our project with Database)
 
 //now we will add the middleware
 app.use(cors({origin: process.env.ORIGINS.split(","), credentials: true}))//here we will add app.use(),& provide the cors(),we have to add the object{},
@@ -32,6 +33,10 @@ app.get("/",(req,res)=>res.send("Server is Live!"));//so just add app.get() meth
 //now we can add this authRouter in our main file, that is server.js file (so here let's add our authentication route)
 app.use('/api/auth', authRouter)//so just add app.use(),provide the path, it will be /api/auth then add comma authRouter (& import authRouter from /routes/authRoutes.js)
 //so we have created the APIs for user authentication(where we have created the user registration,login,logout & user data API)
+app.use('/api/projects', projectRouter)//here let's add app.use() & provide the path here i.e. /api/projects & then we will provide
+//our Router(i.e.  projectRouter)   [so we have created the endpoint for our projects where we can display the list of projects,
+//we can get individual project data,we can delete the project,we can update the files,we can publish the project,& we can 
+//get the data of published project]
 
 //after creating the basic express server,let's create one global error handler:
 
@@ -67,3 +72,7 @@ app.listen(port,()=>{//now for this app.listen() we will provide the port number
 
 //next we have to store the data in Database,for that we have to create the models(& using the models we will store the data in
 //MongoDB database,)
+
+
+
+//npm install ai @ai-sdk/openai p-map zod       => [here we will add some packages to add the AI functionality]

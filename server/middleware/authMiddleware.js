@@ -6,7 +6,7 @@ export function authMiddleware(req,res,next){//so just add export function & the
     const token=req.cookies.token;//let me find the token from req,so just add const token equal to req.cookies.token
 
     if(!token){//now let's add if statement,now we will check the token availablity,so just add if not of token(if token is not available)
-        res.status(401).json({error: "Access denied. No session token provided."});//then simply add the res with a status 401,& provide the json with the error message
+        return res.status(401).json({error: "Access denied. No session token provided."});//then simply add the res with a status 401,& provide the json with the error message
     }
     //& if suppose the token is available,then we will add the try-catch statement
 
