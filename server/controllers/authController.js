@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken' //import jwt from jsonwebtoken package to generat
 const JWT_SECRET=process.env.JWT_SECRET || "fallback_secret"
 
 //Helper to set cookie
-const setSessionCookie=(req,payload)=>{//let's add const setSessionCookie equal to arrow function()=>{}, & provide the req & then provide payload
+const setSessionCookie=(res,payload)=>{//let's add const setSessionCookie equal to arrow function()=>{}, & provide the req & then provide payload
     //we will generate a token[for generating the token => const token = jwt.sign() ]
     const token=jwt.sign(payload, JWT_SECRET, {expiresIn: "30d"})//now in this one we will add const token equal to jwt.sign(),& provide the payload here & add comma & here we have to add one secret key(that we will store in the .env),so provide the secret key(JWT_SECRET)
     //& here we will provide expiry time for this token,so just add expires in 30days

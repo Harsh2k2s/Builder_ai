@@ -1,7 +1,7 @@
 
 //In this User.js file let's create the model(user model),& for creating the model first we have to create the schema(user schema)
-import {Schema} from "mongoose"  //& from this mongoose let's get the schema
-import {bcrypt} from 'bcrypt' //here we will import bcrypt from bcrypt package
+import mongoose, {Schema} from "mongoose"  //& from this mongoose let's get the schema
+import bcrypt from 'bcrypt' //here we will import bcrypt from bcrypt package
 
 //& after getting the Schema,here just add const User schema equal to new Schema(),& in this Schema we have to define all 
 //the properties that we will store for this user data(so just add the name & in this name we will add the type,type will be
