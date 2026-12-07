@@ -19,7 +19,7 @@ const UserSchema=new Schema({
 //now after that here we will add a function(Hash password => it means we will encrypt the user's password,before we save the password in database)
 
 //Hash password before saving
-UserSchema.pre('save', async()=>{//so just add the UserSchema here, then .pre(),& provide the event save,then add the comma & create the async arrow function()=>{}
+UserSchema.pre('save', async function(){//so just add the UserSchema here, then .pre(),& provide the event save,then add the comma & create the async arrow function()=>{}
     if(!this.isModified('password')) return;//now in this function let's add the if statement & provide if not of 
     //this.isModified(),& provide the password,then simply add return
 

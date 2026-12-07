@@ -3,22 +3,22 @@ import {User} from "../models/User.js" //imported User model (now with the help 
 import jwt from 'jsonwebtoken' //import jwt from jsonwebtoken package to generate the token
 
 //
-const JWT_SECRET=process.env.JWT_SECRET || "fallback_secret"
+const JWT_SECRET=process.env.JWT_SECRET || "fallback_secret";
+const isProduction = process.env.NODE_ENV === "production";
 
-//Helper to set cookie
-const setSessionCookie=(res,payload)=>{//let's add const setSessionCookie equal to arrow function()=>{}, & provide the req & then provide payload
-    //we will generate a token[for generating the token => const token = jwt.sign() ]
-    const token=jwt.sign(payload, JWT_SECRET, {expiresIn: "30d"})//now in this one we will add const token equal to jwt.sign(),& provide the payload here & add comma & here we have to add one secret key(that we will store in the .env),so provide the secret key(JWT_SECRET)
-    //& here we will provide expiry time for this token,so just add expires in 30days
-    //after generating the token let me provide,res.cookie(),& in this one just add the token, comma & provide the token,then add comma & provide one object{}
-    res.cookie('token', token,{
-        httpOnly: true, //in this one provide httpOnly:true,
-        secure: process.env.NODE_ENV === "production",//then we will add secure,so let's add secure it will be process.env.NODE_ENV equal to production,if it is production then we will add secure true
-        sameSite: "lax", //then we will add samSite,it will be lax
-        maxAge: 30*24*60*60*1000, //30 days    [then we will add maxAge: => so just add this maxAge,it means it will be expire in 30 days]
-        path: "/", //then we will add the path("/")
-    })//so we have to provide these configuration for the cookie
-}
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
+  maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+  path: "/",
+};
+
+const setSessionCookie = (res, payload) => {
+  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+  res.cookie("token", token, cookieOptions);
+};
 
 export async function register(req,res){ //so just add export async function{},& the function name is register & in this function parameter we will get the req & res
     //in this(registration or user register) one we need some data from the request
@@ -66,44 +66,50 @@ export async function register(req,res){ //so just add export async function{},&
 
 
 //& next we will create the another function,that is login,
-export async function login(req,res){ //so just add export async function{},& the function name is login & in this function parameter we will get req & res
-     //in this one we need some data from the request(for login we only need the email & password)
-    const {email, password}=req.body//so just add const {} equal to req.body,so in the request body we will send some 
-    //data for user registration,so we need the email & password for user registration,so just add email & password
-    //from req body
+export async function login(req,res,next){ //so just add export async function{},& the function name is login & in this function parameter we will get req & res
+     try{
+        //in this one we need some data from the request(for login we only need the email & password)
+        const {email, password}=req.body//so just add const {} equal to req.body,so in the request body we will send some 
+        //data for user registration,so we need the email & password for user registration,so just add email & password
+        //from req body
 
-    if(!email || !password){//then we will add if not of email or(||) not of password [so we have added either email or password is not available]
-        res.status(400).json({error: "email, and password are required"})//in this case we will set the status 400 & json()error & the error message
-        return;
-    }
-
-    //then we will add the statement to find the user using this email_id 
-    const user=await User.findOne({email: email.toLowerCase().trim()})//so let's add const user equal to await User.findOne(),& provide the email,so the email will be the email that we are getting from the request(body.req),then .toLowerCase(),then .trim()
-    if(user){//now after that,we will add if user is not available,so add not of user,(suppose we could not find any user with this email_id )
-        res.status(401).json({error: "An account with this email already exists"})//then we will add the res with status 401 & then json error & provide the error message
-        return;
-    }
-
-    //now after that let's add the password check(suppose the user is available with this email_id then add const is_Valid equal to)
-    const isValid=await user.comparePassword(password)//await & provide the user.comparePassword() method,& simply add the password here
-    //so it will compare the given password with the saved password
-    if(!isValid){ //& let's add if not of isValid ,in this case just add the response with a status 401 & json error &  provide error message 
-        res.status(401).json({error: "Invalid email or password"});
-        return;
-    }
-    //now suppose the password is valid,in this case we will set the session,so here we will use setSessionCookie(),where we 
-    //will add the res then add the object{} with userId
-
-    //now after generating the user data,let's add this function set session cookie,in this one just add the response & then add object with userId & then add email(it will be user.email)
-    setSessionCookie(res, {userId: user._id.toString(), email: user.email})
-
-    res.status(201).json({//then we will add res.status(),so let's add the status 201, & then json res(),in the json we will add the user property
-        user: { //ijn this user property,we will add the _id,name & email
-            _id: user._id,
-            name: user.name,
-            email: user.email
+        if(!email || !password){//then we will add if not of email or(||) not of password [so we have added either email or password is not available]
+            res.status(400).json({error: "email, and password are required"})//in this case we will set the status 400 & json()error & the error message
+            return;
         }
-    })
+
+        const trimmedEmail = email.toLowerCase().trim();
+        //then we will add the statement to find the user using this email_id 
+        const user=await User.findOne({email: trimmedEmail})//so let's add const user equal to await User.findOne(),& provide the email,so the email will be the email that we are getting from the request(body.req),then .toLowerCase(),then .trim()
+
+        if (!user) {
+        return res.status(401).json({ error: "Invalid email or password" });
+        }
+
+        //now after that let's add the password check(suppose the user is available with this email_id then add const is_Valid equal to)
+        const isValid=await user.comparePassword(password)//await & provide the user.comparePassword() method,& simply add the password here
+        //so it will compare the given password with the saved password
+        if(!isValid){ //& let's add if not of isValid ,in this case just add the response with a status 401 & json error &  provide error message 
+            return res.status(401).json({error: "Invalid email or password"});
+            
+        }
+        //now suppose the password is valid,in this case we will set the session,so here we will use setSessionCookie(),where we 
+        //will add the res then add the object{} with userId
+
+        //now after generating the user data,let's add this function set session cookie,in this one just add the response & then add object with userId & then add email(it will be user.email)
+        setSessionCookie(res, {userId: user._id.toString(), email: user.email})
+
+        return res.status(200).json({//then we will add res.status(),so let's add the status 201, & then json res(),in the json we will add the user property
+            user: { //ijn this user property,we will add the _id,name & email
+                _id: user._id,
+                name: user.name,
+                email: user.email
+            }
+        })
+    }
+    catch(error){
+        return next(error);
+    }
 }
 //so we have created the user login function
 
@@ -112,11 +118,8 @@ export async function login(req,res){ //so just add export async function{},& th
 export async function logout(_req,res){ //so just add export async function{},& the function name is logout & in this function parameter we will get req & res
     //now after that just add the res.cookie(),& in this one just add the cookie name i.e. token & provide the empty string here(as token)
     res.cookie("token", "",{ //logout ke liye token ko empty string set kar do (& then we will add the configuration in this object)
-        httpOnly: true, //in this object let's provide httpOnly:true,
-        secure: process.env.NODE_ENV === "production",//then we will add secure,so let's add secure it will be process.env.NODE_ENV equal to production,if it is production then we will add secure true
-        sameSite: "lax", //then we will add samSite,it will be lax
-        maxAge: 0,        //  [then we will add maxAge: => so just add this maxAge,it means it will be expire in 0 days]
-        path: "/", //then we will add the path("/")
+        ...cookieOptions,
+        maxAge: 0,
     })
     res.json({success: true})//now after that simply add res.json(),in this json provide the success property & provide true
 }//so we have created the logout function also
