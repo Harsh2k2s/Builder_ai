@@ -5,12 +5,13 @@ import jwt from 'jsonwebtoken' //import jwt from jsonwebtoken package to generat
 //
 const JWT_SECRET=process.env.JWT_SECRET || "fallback_secret";
 const isProduction = process.env.NODE_ENV === "production";
+const isCrossOriginHttps = process.env.NODE_ENV === "production" || true; // ya Render par NODE_ENV=production rakhein
 
 
 const cookieOptions = {
   httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
+  secure: true, // Cross-origin SameSite=None ke liye HTTPS par zaroori
+  sameSite: "none",
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   path: "/",
 };
