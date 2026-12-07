@@ -10,7 +10,8 @@ const app=express();//after that let's create one app using express(server)
 
 await connectToDatabase();//call this function(now it will connect our project with Database)
 const allowedOrigins = (
-  process.env.ORIGINS || "http://localhost:5173,http://localhost:3000"
+  process.env.ORIGINS ||
+  "http://localhost:5173,http://localhost:3000,https://builder-ai-one-omega.vercel.app"
 )
   .split(",")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
