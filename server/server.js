@@ -9,9 +9,33 @@ import projectRouter from "./routes/projectRoutes.js";
 const app=express();//after that let's create one app using express(server)
 
 await connectToDatabase();//call this function(now it will connect our project with Database)
+const allowedOrigins = (
+  process.env.ORIGINS || "http://localhost:5173,http://localhost:3000"
+)
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow non-browser requests (like Postman, curl, or server-to-server health checks)
+    if (!origin) return callback(null, true);
+    const normalizedOrigin = origin.trim().replace(/\/+$/, "");
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 
 //now we will add the middleware
-app.use(cors({origin: process.env.ORIGINS.split(","), credentials: true}))//here we will add app.use(),& provide the cors(),we have to add the object{},
+//here we will add app.use(),& provide the cors(),we have to add the object{},
 //& in this object we will add the origin,so the origin will be our frontend & backend url,& we can add it in this "",& then
 //then we will add the comma & provide the credentials,so just add the credentials true,then only we can pass the cookies using
 //the network request[so instead of adding the origins here,we will add it in the environment variables(.env file => here let's store our url),
@@ -20,7 +44,9 @@ app.use(cors({origin: process.env.ORIGINS.split(","), credentials: true}))//here
 //(add process.env. & provide the ORIGINS & then we will add .split(),& we will split using comma)
 
 app.use(cookieParser())//then we will add the cookieParser also(so it will be added in all the requests)
-app.use(express.json())//so just add app.use(),in this app.use just add express.json(),so all the request will be passes using json
+app.use(express.json({ limit: "10mb" })); //parse incoming JSON request bodies
+//so just add app.use(),in this app.use just add express.json(),so all the request will be p
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 
 //after that we will create the first route(or home route)
@@ -42,8 +68,10 @@ app.use('/api/projects', projectRouter)//here let's add app.use() & provide the 
 
 //Centralized error handler
 app.use((err, _req, res, _next)=>{//just provide app.use(),& create a arrow function,in this function parameter we will get the err, req,res,next
-    console.error(`[Error] ${err.message}`);//after that simply add console.error(),& provide `[Error] ${}` this err.message (ye wo err hai jo props me get kar rahe hai)
-    res.status(500).json({error: err.message})//now in the next line let me provide response,so just add res.status(),so 
+    const statusCode = err.status || err.statusCode || 500;
+    console.error(`[Error] (${statusCode}) ${err.message || "Internal Server Error"}`);//after that simply add console.error(),& provide `[Error] ${}` this err.message (ye wo err hai jo props me get kar rahe hai)
+    res.status(statusCode).json({ error: err.message || "Internal Server Error" });
+    //now in the next line let me provide response,so just add res.status(),so 
     //status is 500, then .json(), in this json we will add the error property it will be error.message
 })
 //so we have added the global error handler function

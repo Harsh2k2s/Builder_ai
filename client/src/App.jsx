@@ -27,7 +27,7 @@ const App = () => {
         <Route element={<AuthLayout/>}>  {/*in this Route we have to add the element, & in this element we will provide our Layout from pages */}
           <Route path="/" element={<HomePage/>} />  {/*& within this we will add another route [in this route we have to add the path, so the path will be '/login' ,then we will add the element,and in this element provide the AuthPage(component)] */}
           <Route path="/builder/:id" element={<BuilderPage/>} /> {/*here we have the next route, we will add the path it will be '/builder/& provide the project id using (:id)' & here we will add the BuilderPage */}
-          <Route path="/Preview/:id" element={<PreviewPage/>} /> {/*now in the next one we will add the previewPage() & here we will mount the reviewPage) */}
+          <Route path="/preview/:id" element={<PreviewPage/>} /> {/*now in the next one we will add the previewPage() & here we will mount the reviewPage) */}
         </Route>  {/*in this protected routes we will use the AuthLayout */}
 
         {/* public Routes */}
