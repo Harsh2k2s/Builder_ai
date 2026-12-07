@@ -8,14 +8,21 @@ import projectRouter from "./routes/projectRoutes.js";
 
 const app=express();//after that let's create one app using express(server)
 
-await connectToDatabase();//call this function(now it will connect our project with Database)
-const allowedOrigins = (
-  process.env.ORIGINS ||
-  "http://localhost:5173,http://localhost:3000,https://builder-ai-one-omega.vercel.app"
-)
+const envOrigins = (process.env.ORIGINS || "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    ...envOrigins,
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "https://builder-ai-one-omega.vercel.app",
+  ])
+);
+
+await connectToDatabase();//call this function(now it will connect our project with Database)
 
 const corsOptions = {
   origin: (origin, callback) => {
