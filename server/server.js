@@ -7,6 +7,7 @@ import authRouter from "./routes/authRoutes.js";
 import projectRouter from "./routes/projectRoutes.js";
 
 const app=express();//after that let's create one app using express(server)
+app.set("trust proxy", 1);
 
 const envOrigins = (process.env.ORIGINS || "")
   .split(",")
