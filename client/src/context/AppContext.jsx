@@ -45,7 +45,7 @@ export function AppContextProvider({children}){//& here we will get the paramete
     const checkSession = useCallback(async () => {
         try {
             const { data } = await api.get("/api/auth/me");
-            setUser(data.user);//[so once the application gets loaded it will check the session & call the api & if the user data is availiable it will set the user so that instead of displaying login page it will directly open the HomePage]
+            setUser(data?.user ?? data ?? null);//[so once the application gets loaded it will check the session & call the api & if the user data is availiable it will set the user so that instead of displaying login page it will directly open the HomePage]
         } catch (error) { 
             setUser(null);
         } finally {
